@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>圖像收藏間</title>
+    <style>
+        :root {
+            --primary-color: #6c5ce7;
+            --bg-color: #f0f2f5;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-color);
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        .container {
+            background: white;
+            padding: 2rem;
+            border-radius: 15px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+            width: 90%;
+            max-width: 600px;
+            text-align: center;
+        }
+
+        /* 輸入頁樣式 */
+        #input-page {
+            display: block;
+        }
+
+        #drop-zone {
+            border: 3px dashed #ccc;
+            border-radius: 10px;
+            padding: 40px 20px;
+            margin: 20px 0;
+            transition: all 0.3s ease;
+            cursor: pointer;
+            color: #888;
+        }
+
+        #drop-zone.dragover {
+            border-color: var(--primary-color);
+            background-color: #efecff;
+            color: var(--primary-color);
+        }
+
+        /* 收藏間頁面樣式 */
+        #gallery-page {
+            display: none;
+            width: 95%;
+            max-width: 1000px;
+        }
+
+        .gallery-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        .gallery-item {
+            width: 100%;
+            height: 150px;
+            object-fit: cover;
+            border-radius: 8px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+
+        /* 按鈕樣式 */
+        button {
+            background-color: var(--primary-color);
+            color: white;
+            border: none;
+            padding: 10px 25px;
+            font-size: 16px;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: transform 0.2s, background 0.2s;
+        }
+
+        button:hover {
+            background-color: #a29bfe;
+            transform: translateY(-2px);
+        }
+
+        button:active {
+            transform: translateY(0);
+        }
+
+        .btn-back {
+            margin-bottom: 20px;
+            background-color: #636e72;
+        }
+
+        h1 { color: #2d3436; }
+    </style>
+</head>
+<body>
+
+    <!-- 第一頁：輸入頁 -->
+    <div id="input-page" class="container">
+        <h1>圖像收藏間</h1>
+        <p>將圖片拖曳至下方區域</p>
+        
+        <div id="drop-zone">
+            <p>Drag & Drop Images Here</p>
+        </div>
+
+        <button id="btn-go-to-gallery">進入收藏間</button>
+    </div>
+
+    <!-- 第二頁：展示頁 -->
+    <div id="gallery-page" class="container">
+        <button class="btn-back" id="btn-back-to-input">← 回到輸入頁</button>
+        <h1>我的收藏</h1>
+        <div class="gallery-grid" id="gallery-grid">
+            <!-- 圖片會動態插入這裡 -->
+        </div>
+    </div>
+
+    <script>
+        // DOM 元素
+        const inputPage = document.getElementById('input-page');
+        const galleryPage = document.getElementById('gallery-page');
+        const dropZone = document.getElementById('drop-zone');
+        const galleryGrid = document.getElementById('gallery-grid');
+        const btnGoToGallery = document.getElementById('btn-go-to-gallery');
+        const btnBackToInput = document.getElementById('btn-back-to-input');
+
+        // 狀態管理：從 localStorage 讀取已儲存的圖片 (Base64)
+        let savedImages = JSON.parse(localStorage.getItem('my_images')) || [];
+
+        // --- 功能 1: 拖曳處理 ---
+
+        // 防止瀏覽器預設行為（例如直接打開圖片）
+        ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+            dropZone.addEventListener(eventName, (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+            }, false);
+        });
+
+        // 拖曳進入時的視覺效果
+        dropZone.addEventListener('dragover', () => dropZone.classList.add('dragover'));
+        dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+
+        // 處理掉落圖片
+        dropZone.addEventListener('drop', (e) => {
+            dropZone.classList.remove('dragover');
+            const files = e.dataTransfer.files;
+            handleFiles(files);
+        });
+
+        function handleFiles(files) {
+            Array.from(files).forEach(file => {
+                if (file.type.startsWith('image/')) {
+                    const reader = new FileReader();
+                    reader.readAsDataURL(file); // 將圖片轉為 Base64 字串
+                    reader.onload = () => {
+                        savedImages.push(reader.result);
+                        localStorage.setItem('my_images', JSON.stringify(savedImages));
+                        alert(`已加入一張圖片！目前共有 ${savedImages.length} 張`);
+                    };
+                }
+            });
+        }
+
+        // --- 功能 2: 頁面切換 ---
+
+        // 前往收藏間
+        btnGoToGallery.addEventListener('click', () => {
+            renderGallery();
+            inputPage.style.display = 'none';
+            galleryPage.style.display = 'block';
+        });
+
+        // 回到輸入頁
+        btnBackToInput.addEventListener('click', () => {
+            galleryPage.style.display = 'none';
+            inputPage.style.display = 'block';
+        });
+
+        // --- 功能 3: 渲染圖片列表 ---
+
+        function renderGallery() {
+            galleryGrid.innerHTML = ''; // 清空舊內容
+            if (savedImages.length === 0) {
+                galleryGrid.innerHTML = '<p style="grid-column: 1/-1;">目前還沒有收藏任何圖片喔！</p>';
+                return;
+            }
+
+            savedImages.forEach(imgData => {
+                const img = document.createElement('img');
+                img.src = imgData;
+                img.className = 'gallery-item';
+                galleryGrid.appendChild(img);
+            });
+        }
+
+        // 初始化：如果重新整理頁面，檢查是否有舊資料（雖然此範例是單頁切換）
+        renderGallery();
+
+    </script>
+</body>
+</html>
